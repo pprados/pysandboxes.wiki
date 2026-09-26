@@ -177,7 +177,7 @@ Use the **provider image** `python-sb-qemu:latest` (built with `make build-image
 
 **KVM vs TCG:** with the default **`qemu.use_kvm=true`**, the daemon adds **`-enable-kvm`** only when **`/dev/kvm`** exists and is readable; otherwise it omits that flag and QEMU runs in **TCG**. Use **`qemu.use_kvm=false`** only when you must never attempt KVM (e.g. policy), even if the device appears.
 
-**KVM in the pod (optional):** same pod shape as for unshare (see [unshare.md](unshare.md#using-with-kubernetes)) with **`image: python-sb-qemu:latest`**; add a device mount for **`/dev/kvm`** if the node provides nested virtualization and policy allows it.
+**KVM in the pod (optional):** same pod shape as for unshare (see [unshare.md](unshare#using-with-kubernetes)) with **`image: python-sb-qemu:latest`**; add a device mount for **`/dev/kvm`** if the node provides nested virtualization and policy allows it.
 
 **`test_container_kubernetes`:** parametrized with **unshare** and **qemu** (same integration profile). Without **`/dev/kvm`**, QEMU uses TCG automatically. Exec timeout for the **qemu** case defaults to **`K8S_QEMU_EXEC_TIMEOUT=900`** (seconds); **unshare** uses **`TIMEOUT`** (default 120s). **`kubectl exec`** streams to the terminal (no captured pipes — avoids buffer deadlock and long silences during TCG). Use **`pytest -s`** for live output if pytest captures stdout; **`CONTAINER_TEST_HEARTBEAT_SEC`** (default 60) emits DEBUG heartbeats while exec runs.
 

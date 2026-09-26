@@ -34,7 +34,7 @@ For more details, see the [Firejail documentation](https://firejail.wordpress.co
 
 ## Using with Docker
 
-Firejail is **not** compatible with Docker. The project uses **one image per OS provider** (see [unshare](unshare.md), [bwrap](bwrap.md), [qemu](qemu.md)); there is **no container image for firejail**. Use **unshare**, **bwrap**, or **qemu** for container-based workflows.
+Firejail is **not** compatible with Docker. The project uses **one image per OS provider** (see [unshare](unshare), [bwrap](bwrap), [qemu](qemu)); there is **no container image for firejail**. Use **unshare**, **bwrap**, or **qemu** for container-based workflows.
 
 ## Using with Podman
 

@@ -2,7 +2,7 @@
 
 We offer several scenarios for using **Py-Sandboxes**, combined with different frameworks.
 
-Every sample under [`samples/`](../samples/) demonstrates the same scenario, so that what
+Every sample under [`samples/`](https://github.com/pprados/pysandboxes/blob/develop/samples/) demonstrates the same scenario, so that what
 changes from one to the next is only the framework's own way of declaring and dispatching a
 tool. A chat agent is given exactly two tools:
 
@@ -98,7 +98,7 @@ the client.
 
 #### MCP Server
 
-The [MCP server](../samples/mcp-server-demo/README.md) sub-project offers different launch
+The [MCP server](https://github.com/pprados/pysandboxes/blob/develop/samples/mcp-server-demo/README.md) sub-project offers different launch
 scenarios to isolate the MCP server to a greater or lesser extent: complete or partial mode,
 over `stdio` or over `http`. It is where the two tools live, and therefore where their
 profiles live. It has no chat of its own — `make run` starts the server, and the conversation
@@ -106,7 +106,7 @@ belongs to the client.
 
 #### MCP Client
 
-The [MCP client](../samples/mcp-client-demo/README.md) sub-project offers different launch
+The [MCP client](https://github.com/pprados/pysandboxes/blob/develop/samples/mcp-client-demo/README.md) sub-project offers different launch
 scenarios to add sandboxes in an architecture combining an MCP client and an MCP server. Its
 `servers_config.json` is a symlink pointing at one of them:
 
@@ -124,16 +124,16 @@ which is the point of having one per framework rather than a single generic exam
 
 | Sample | Framework | How the tool is declared | How the sandbox is entered | Tests |
 |--------|-----------|--------------------------|----------------------------|-------|
-| [agno-demo](../samples/agno-demo/README.md) | [Agno](https://www.agno.com/) | plain callables passed to `Agent(tools=...)` | `with sandboxes(...)` | 15 |
-| [autogen-demo](../samples/autogen-demo/README.md) | [AutoGen AgentChat](https://microsoft.github.io/autogen/) | coroutines passed to `AssistantAgent` | `pysandboxes.run(...)` | 14 |
-| [crewai-demo](../samples/crewai-demo/README.md) | [CrewAI](https://www.crewai.com/) | `@tool` → `Tool.run(**kwargs)` | `with sandboxes(...)` | 11 |
-| [google-adk-demo](../samples/google-adk-demo/README.md) | [Google ADK](https://google.github.io/adk-docs/) | plain callables on an `LlmAgent` | `with sandboxes(...)` | 15 |
-| [langchain-demo](../samples/langchain-demo/README.md) | [LangChain](https://www.langchain.com/) | `@tool` → `StructuredTool.invoke` | `with sandboxes(...)` | 13 |
-| [langgraph-demo](../samples/langgraph-demo/README.md) | [LangGraph](https://langchain-ai.github.io/langgraph/) | `@tool` dispatched by a `ToolNode` | `pysandboxes.run(...)` | 17 |
-| [openai-agents-sdk-demo](../samples/openai-agents-sdk-demo/README.md) | [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) | `function_tool(fn, name_override=...)` | `pysandboxes.run(...)` | 19 |
-| [pydantic-ai-demo](../samples/pydantic-ai-demo/README.md) | [Pydantic AI](https://ai.pydantic.dev/) | plain callables registered on the `Agent` | `with sandboxes(...)` | 13 |
-| [smolagents-demo](../samples/smolagents-demo/README.md) | [smolagents](https://huggingface.co/docs/smolagents) | `@tool` → `SimpleTool.__call__` | `with sandboxes(...)` | 16 |
-| [strands-agents-demo](../samples/strands-agents-demo/README.md) | [Strands Agents](https://strandsagents.com/) | `@tool` → `DecoratedFunctionTool.__call__` | `with sandboxes(...)` | 17 |
+| [agno-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/agno-demo/README.md) | [Agno](https://www.agno.com/) | plain callables passed to `Agent(tools=...)` | `with sandboxes(...)` | 15 |
+| [autogen-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/autogen-demo/README.md) | [AutoGen AgentChat](https://microsoft.github.io/autogen/) | coroutines passed to `AssistantAgent` | `pysandboxes.run(...)` | 14 |
+| [crewai-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/crewai-demo/README.md) | [CrewAI](https://www.crewai.com/) | `@tool` → `Tool.run(**kwargs)` | `with sandboxes(...)` | 11 |
+| [google-adk-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/google-adk-demo/README.md) | [Google ADK](https://google.github.io/adk-docs/) | plain callables on an `LlmAgent` | `with sandboxes(...)` | 15 |
+| [langchain-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/langchain-demo/README.md) | [LangChain](https://www.langchain.com/) | `@tool` → `StructuredTool.invoke` | `with sandboxes(...)` | 13 |
+| [langgraph-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/langgraph-demo/README.md) | [LangGraph](https://langchain-ai.github.io/langgraph/) | `@tool` dispatched by a `ToolNode` | `pysandboxes.run(...)` | 17 |
+| [openai-agents-sdk-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/openai-agents-sdk-demo/README.md) | [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) | `function_tool(fn, name_override=...)` | `pysandboxes.run(...)` | 19 |
+| [pydantic-ai-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/pydantic-ai-demo/README.md) | [Pydantic AI](https://ai.pydantic.dev/) | plain callables registered on the `Agent` | `with sandboxes(...)` | 13 |
+| [smolagents-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/smolagents-demo/README.md) | [smolagents](https://huggingface.co/docs/smolagents) | `@tool` → `SimpleTool.__call__` | `with sandboxes(...)` | 16 |
+| [strands-agents-demo](https://github.com/pprados/pysandboxes/blob/develop/samples/strands-agents-demo/README.md) | [Strands Agents](https://strandsagents.com/) | `@tool` → `DecoratedFunctionTool.__call__` | `with sandboxes(...)` | 17 |
 
 The conversation history is likewise each framework's own: an agent's session for Agno, the
 `AssistantAgent`'s model context for AutoGen, the graph state for LangGraph,

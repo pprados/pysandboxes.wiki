@@ -6,8 +6,8 @@ what a hostile string can and cannot do once a profile is declared, which
 layer stops each attempt, and the residual limits the guard does **not**
 claim to cover.
 
-It is a companion to [the `eval-*` rules](eval.md), which describes the
-configuration keys, and to [weaknesses](weaknesses.md), which lists the limits
+It is a companion to [the `eval-*` rules](eval), which describes the
+configuration keys, and to [weaknesses](weaknesses), which lists the limits
 of the package as a whole. Read this one when you need to reason about *what an
 attacker can reach*, not about *how to write a rule*.
 

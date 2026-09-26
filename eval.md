@@ -1084,5 +1084,5 @@ Stated plainly so no one reads more into the guard than it offers.
 
 ---
 
-See also: [weaknesses](weaknesses.md) · [implementation](implementation.md) ·
-[roadmap](roadmap.md)
+See also: [weaknesses](weaknesses) · [implementation](implementation) ·
+[roadmap](roadmap)

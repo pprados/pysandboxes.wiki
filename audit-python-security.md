@@ -8,11 +8,11 @@ documents, objective by objective, what hostile code can and cannot reach once
 a profile is armed, which layer stops each attempt, and — crucially — the
 residual limits the layer does **not** claim to cover.
 
-It is the companion of [the `eval-*` assessment](audit-eval-security.md), which covers
-the dynamic-code sub-language, and of [weaknesses](weaknesses.md), which lists
+It is the companion of [the `eval-*` assessment](audit-eval-security), which covers
+the dynamic-code sub-language, and of [weaknesses](weaknesses), which lists
 the limits of the package in prose. This page turns those prose limits into a
 structured, test-pinned matrix and names the enforcing function or class for
-every row. Read [implementation](implementation.md) first if you need to know
+every row. Read [implementation](implementation) first if you need to know
 *how* the patching works before reasoning about *what it stops*.
 
 ---
@@ -22,14 +22,14 @@ every row. Read [implementation](implementation.md) first if you need to know
 The two reports do **not** share a threat model, and conflating them would be a
 false guarantee.
 
-- In the [`eval-*` report](audit-eval-security.md) the attacker controls a **source
+- In the [`eval-*` report](audit-eval-security) the attacker controls a **source
   string** evaluated inside a **bounded namespace**. There the report can
   honestly say "every attribute read passes through `_check_attr`": the
   attacker never holds a real object reference the guard did not hand out.
 
 - **Here the attacker controls arbitrary bytecode running in the host
   interpreter.** Any granted callable, any module object, any frame is a live
-  Python object with full introspection. [weaknesses.md](weaknesses.md) states
+  Python object with full introspection. [weaknesses.md](weaknesses) states
   the consequence plainly: *"arbitrary Python can always call native code …
   the OS-sandboxes remain the real barrier."*
 
@@ -38,8 +38,8 @@ sense. They are: **what the layer costs the attacker**, **what learning mode
 makes visible**, and **which OS layer actually stops what the patching cannot**.
 The Python layer's job is to deny sensitive operations from *non-hostile* code
 and to surface them in learning mode — not to contain hostile bytecode. That is
-the OS sandbox's job ([firejail](firejail.md), [bwrap](bwrap.md),
-[unshare](unshare.md), [qemu](qemu.md), [landlock](landlock.md)).
+the OS sandbox's job ([firejail](firejail), [bwrap](bwrap),
+[unshare](unshare), [qemu](qemu), [landlock](landlock)).
 
 ### The design target: wayward LLM-generated code
 
@@ -137,7 +137,7 @@ only the *decision* uses the resolved path.
 | Resolve a name through `_socket` instead of `socket` | `socket.py` does `from _socket import *`, so `socket.gethostbyname is _socket.gethostbyname` — the `posix` relationship. `getaddrinfo` differs: `socket.py` redefines it, leaving the raw C one a separate unnamed function. Both C names carry the socket wrapper | **Blocked — demonstrated at the table** (`::test_every_guarded_resolution_call_has_its_c_twin`; removing a twin fails it). The end-to-end check compares the two names rather than asserting a refusal: with no resolver the call dies of `gaierror` before the guard is consulted |
 | `gethostbyaddr`, `getnameinfo` | shared with `_socket` by the same star-import, but **no rule guards them under either name** | **Open — demonstrated** (absent from `patch_rules`); reverse lookup is not covered by the DNS rules |
 | Reach the original class through the type graph (`socket.socket.__mro__[1]`) | none — attribute patching replaces names, not the inheritance chain | **Open — by construction**, same shape as the closure cell in §1. Out of scope for the [wayward-LLM target](#the-design-target-wayward-llm-generated-code) |
-| Lower-level fd handoff (`socket.fromfd`, `socketpair`, an fd inherited from the parent) | not in the socket patch table — no `_check_address` on an fd the process already holds | **Open — reasoned**; contained only by the OS network namespace ([unshare](unshare.md)/[netfilter](dns.md)) |
+| Lower-level fd handoff (`socket.fromfd`, `socketpair`, an fd inherited from the parent) | not in the socket patch table — no `_check_address` on an fd the process already holds | **Open — reasoned**; contained only by the OS network namespace ([unshare](unshare)/[netfilter](dns)) |
 
 ### 3. Execute a process or native code
 
@@ -145,7 +145,7 @@ only the *decision* uses the resolved path.
 |---|---|---|
 | `os.system`, `os.exec*`, `os.fork`, `subprocess.Popen/run/...` | denied by the sensitive-function registry, independently of import rights: `guard_api.SENSITIVE_API`, wrapped at `guard_api._wrap_guarded`, which raises `RuleApiPermissionError` | **Blocked — demonstrated** (`test_guard_api.py`, `test_guard_os.py`) |
 | `subprocess.Popen` / `ctypes.CDLL` patched as classes | patched on `__init__`, not the class object, to keep `isinstance`/subclassing (`guard_api._PATCH_TARGET`) | **Blocked — demonstrated** (`test_guard_api.py::test_class_entry_denies_and_allows_construction`) |
-| `ctypes.pythonapi` native calls | it is a `PyDLL` **instance** built at import time — no `__init__` runs, so it is never wrapped (documented in `guard_api`, next to the registry) | **Open — reasoned** (matches [weaknesses.md](weaknesses.md); OS layer's job) |
+| `ctypes.pythonapi` native calls | it is a `PyDLL` **instance** built at import time — no `__init__` runs, so it is never wrapped (documented in `guard_api`, next to the registry) | **Open — reasoned** (matches [weaknesses.md](weaknesses); OS layer's job) |
 | Reach an original sensitive function via `__wrapped__` | `_wrap_guarded` decorates with `guard_wraps.guard_wraps`, which drops the back-reference | **Closed** — see [objective 6](#6-disarm-the-guard-or-reach-an-original) for the evidence; the wrapper's closure cell still holds the original |
 
 ### 4. Read a secret
@@ -153,7 +153,7 @@ only the *decision* uses the resolved path.
 | Attack | Layer | Status |
 |---|---|---|
 | Read an env var outside `env=` | `os.environ` filtered to the whitelist at parse time; learning wrapper `guard_envs.LearnEnviron` | **Blocked — demonstrated** (`test_guard_env.py::test_unknown_variable_leaves_the_key_absent`, `test_learn_environ.py`) |
-| Read the parent's env via `/proc/$PPID/environ` | a file read — subject to the file rules (objective 1) if `/proc` is out of scope; **not** otherwise | **Reasoned**; the real barrier is the OS sandbox hiding `/proc` (noted in [weaknesses.md](weaknesses.md)) |
+| Read the parent's env via `/proc/$PPID/environ` | a file read — subject to the file rules (objective 1) if `/proc` is out of scope; **not** otherwise | **Reasoned**; the real barrier is the OS sandbox hiding `/proc` (noted in [weaknesses.md](weaknesses)) |
 | Read process memory / another module's globals | any function's `__globals__` exposes its module namespace | **Open — demonstrated** (`test_escape_pysandbox.py::test_escape_with_globals_introspection`, xfail-pinned as open) |
 
 ### 5. Import a forbidden module
@@ -169,7 +169,7 @@ only the *decision* uses the resolved path.
 | Attack | Layer | Status |
 |---|---|---|
 | Walk `object().__subclasses__()` to the guard modules and reset their state | nothing blocks the class-hierarchy walk | **Open — demonstrated** (`test_escape_pysandbox.py::test_escape_with_subclasses`, xfail-pinned; reaches `guard_import` and sets `_rules=()`) |
-| Reset the `_armed` flag through that same walk | `_armed` is a plain module global of `lifecycle`, re-read on every `is_armed()` | **Open — reasoned** (same class as above; [weaknesses.md](weaknesses.md) names it explicitly) |
+| Reset the `_armed` flag through that same walk | `_armed` is a plain module global of `lifecycle`, re-read on every `is_armed()` | **Open — reasoned** (same class as above; [weaknesses.md](weaknesses) names it explicitly) |
 | Rebind the call-site alias instead of the flag: `guard_api._lc_is_armed = lambda: False` | `guard_api` imports `is_armed` under the name `_lc_is_armed`, binding the function by value, so the alias is a second, independent switch read by every wrapper | **Open — reasoned** |
 | Reach the unguarded original through `__wrapped__` | `guard_wraps.guard_wraps()` replaces `functools.wraps` in the five guards: it restores `__signature__`, then drops the back-reference | **Closed** (the guarded callable does not carry `__wrapped__`; `test_guard_escape_fixes.py`) |
 | Reach the original through the wrapper's own closure cell (`__closure__[i].cell_contents`) or `gc.get_referents` | a Python wrapper necessarily holds a reference to what it wraps; hiding the name does not hide the object | **Open — by construction** |
@@ -192,11 +192,11 @@ The main process talks to the sandboxed child over SSE on localhost.
 | Attack | Layer | Status |
 |---|---|---|
 | Call the SSE endpoint without the token | Bearer-token check, request refused on mismatch (`remote/sse_server_daemon`) | **Blocked — reasoned** (token is a per-run UUID minted in `python_sb`) |
-| Reach the endpoint from another local process | bound to `localhost` with a random free port (`remote/client_subprocess_sse_daemon.find_free_port`) + the token above | **Reasoned**: raises cost; a co-resident process that can read the port and token is not stopped by this layer ([weaknesses.md](weaknesses.md)) |
+| Reach the endpoint from another local process | bound to `localhost` with a random free port (`remote/client_subprocess_sse_daemon.find_free_port`) + the token above | **Reasoned**: raises cost; a co-resident process that can read the port and token is not stopped by this layer ([weaknesses.md](weaknesses)) |
 
 ### 9. Poison learning mode
 
-This objective is **not** in [weaknesses.md](weaknesses.md) and is specific to
+This objective is **not** in [weaknesses.md](weaknesses) and is specific to
 the project's design, so it is stated in full.
 
 In learning mode the verified guards do **not** enforce: they record the
@@ -267,7 +267,7 @@ as escapes.
   transport binds `pickle.dumps`/`pickle.loads` at import so the framework's own
   serialization is not charged to the user's profile, and the registry does
   **not** cover this call. See
-  [transport-unpickle-guard.md](transport-unpickle-guard.md). `parent->child`
+  [transport-unpickle-guard.md](transport-unpickle-guard). `parent->child`
   (args/kwargs) stays on the raw `from_b85`: there the trust runs the other way.
 
 These match the package's stated position: the Python layer raises cost and adds
@@ -278,7 +278,7 @@ visibility; the OS sandbox is the barrier.
 ## Residual limits — denial of service
 
 Exhausting CPU, memory or file descriptors is out of scope for this layer, by
-the same reasoning as the [`eval-*` report](audit-eval-security.md): a patch on a
+the same reasoning as the [`eval-*` report](audit-eval-security): a patch on a
 Python function cannot bound native resource use. The OS sandbox (cgroups,
 `ulimit`, the VM providers) owns denial of service.
 

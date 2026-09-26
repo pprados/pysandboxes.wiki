@@ -254,4 +254,4 @@ two ends stay compatible across container backends). Supported range: CPython
   exists because of it.
 - This guard protects the parent's deserialization only. Arbitrary Python in the
   child can still reach native code by other routes; the OS-level sandbox remains
-  the real barrier. See [weaknesses](weaknesses.md).
+  the real barrier. See [weaknesses](weaknesses).
