@@ -7,6 +7,7 @@ Index of the documentation pages.
 - [Implementation](implementation) — how the framework is put together.
 - [Roadmap](roadmap) — planned work and direction.
 - [FAQ](faq) — common questions.
+- [Configuration files](configuration) — where `.py-sandboxes` is looked up, `include`, and integration in a module.
 
 ## Security model
 
@@ -15,9 +16,11 @@ Index of the documentation pages.
 - [Security assessment of the eval-* guard](audit-eval-security) — attacks against dynamically evaluated code.
 - [The transport unpickle guard](transport-unpickle-guard) — how the parent safely deserializes what the sandboxed child sends back.
 - [Dynamically evaluated code](eval) — the `eval-*` rules.
+- [Related CVEs](related-cves) — published vulnerabilities in agent frameworks.
 
 ## OS-level sandbox providers
 
+- [Choosing a provider](os-providers) — what each technology enforces, and the paranoia levels.
 - [Bubblewrap (bwrap)](bwrap)
 - [Firejail](firejail)
 - [Unshare](unshare)
