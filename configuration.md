@@ -29,11 +29,33 @@ python-sb --pysandboxes-config=./.py-sandboxes -m ...
 ```
 
 If the file does not exist, the first run learns the rules and writes them into it. To add rules to an existing
-file, pass the same file to `--learn`:
+file, add `--learn`: without a value, it writes into the file of `--pysandboxes-config`, as written on the command
+line (never into the resource of a module found by `-m`):
 
 ```bash
-python-sb --pysandboxes-config=cfg/my-app.py-sandboxes --learn=cfg/my-app.py-sandboxes -m ...
+python-sb --pysandboxes-config=cfg/my-app.py-sandboxes --learn -m ...
 ```
+
+`--learn=<file>` writes into another file.
+
+### Lock the rules
+
+Every `--key=value` given to `python-sb` is a rule, and it takes precedence over the file: `--expose-ro=/etc`,
+`--os-sandbox=none` or `--py-sandbox=false` widen what the program may do, and `--learn` makes it allowed to do
+anything. Once a rule file is reviewed, write in it, or in a file it includes:
+
+```ini
+learn=false
+```
+
+From then on, the configuration is refused at startup when:
+
+- the learning mode is requested, by `--learn`, by a `learn=<file>` in another file, or because the rule file does
+  not exist;
+- `python-sb` receives a rule on its command line, or the code passes one to `sandboxes()` or `run()`.
+
+The lock only holds while the file holding it is loaded: `--pysandboxes-config=` can name another file, so pin the
+full command line where the program is launched.
 
 ---
 

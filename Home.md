@@ -6,7 +6,9 @@ Index of the documentation pages.
 
 - [Implementation](implementation) — how the framework is put together.
 - [Roadmap](roadmap) — planned work and direction.
+- [Use cases](use-cases) — agent skills, tools and MCP servers, AI coding agents, dependency updates, CI.
 - [FAQ](faq) — common questions.
+- [Alternatives](alternatives) — comparison with eighteen other sandboxes, frameworks and cloud services.
 - [Configuration files](configuration) — where `.py-sandboxes` is looked up, `include`, and integration in a module.
 
 ## Security model
@@ -40,4 +42,4 @@ Index of the documentation pages.
 
 ## Research
 
-- [Confining Python by observation](research_fr) — the conceptual paper behind the design (French).
+- [Confining Python by observation](https://github.com/pprados/pysandboxes/blob/develop/research/confining-python-by-observation.md) — the conceptual paper behind the design.

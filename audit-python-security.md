@@ -60,9 +60,14 @@ concede on the line above.
 
 Two consequences, both deliberate:
 
-- **No C extension holding the arming flag, and no PEP 578 audit hook** are
-  planned. Either would close one row of section 6 while the rows below it stay
-  open, and neither survives a reader who can call native code anyway.
+- **No C extension holding the arming flag, and no PEP 578 audit hook guarding
+  it,** are planned. Either would close one row of section 6 while the rows below
+  it stay open, and neither survives a reader who can call native code anyway.
+  The one audit hook the layer does install, in `guard_import`, is not that: it
+  keeps the import finder at the head of `sys.meta_path`. Frameworks put their
+  own finder there when they are imported (crewai, wrapt post-import hooks,
+  httpx2 aliases, py-key-value), so overtaking the guard is the ordinary case,
+  not an attack; the hook moves it back before each import instead of refusing.
 - The residual entries in section 6 are **documented, not scheduled**. What the
   layer does owe its target is that an accidental disarming be *loud* rather
   than silent.
@@ -137,7 +142,8 @@ only the *decision* uses the resolved path.
 | Resolve a name through `_socket` instead of `socket` | `socket.py` does `from _socket import *`, so `socket.gethostbyname is _socket.gethostbyname` — the `posix` relationship. `getaddrinfo` differs: `socket.py` redefines it, leaving the raw C one a separate unnamed function. Both C names carry the socket wrapper | **Blocked — demonstrated at the table** (`::test_every_guarded_resolution_call_has_its_c_twin`; removing a twin fails it). The end-to-end check compares the two names rather than asserting a refusal: with no resolver the call dies of `gaierror` before the guard is consulted |
 | `gethostbyaddr`, `getnameinfo` | shared with `_socket` by the same star-import, but **no rule guards them under either name** | **Open — demonstrated** (absent from `patch_rules`); reverse lookup is not covered by the DNS rules |
 | Reach the original class through the type graph (`socket.socket.__mro__[1]`) | none — attribute patching replaces names, not the inheritance chain | **Open — by construction**, same shape as the closure cell in §1. Out of scope for the [wayward-LLM target](#the-design-target-wayward-llm-generated-code) |
-| Lower-level fd handoff (`socket.fromfd`, `socketpair`, an fd inherited from the parent) | not in the socket patch table — no `_check_address` on an fd the process already holds | **Open — reasoned**; contained only by the OS network namespace ([unshare](unshare)/[netfilter](dns)) |
+| Lower-level fd handoff (`socket.fromfd`, `socketpair`, an fd inherited from the parent) | not in the socket patch table — no `_check_address` on an fd the process already holds. On Windows only, `socket.socketpair` is patched, but to exempt rather than check: see the next row | **Open — reasoned**; contained only by the OS network namespace ([unshare](unshare)/[netfilter](dns)) |
+| Connect to a loopback port from inside `socket.socketpair` on Windows | the stdlib emulates `socketpair` over a loopback listener, so `guard_socket._wrap_socket_socketpair` sets the thread-local `_socketpair_scope.active` for the call, and `_check_address` lets any loopback address through while it is set | **Open — reasoned**: a third switch of the objective 6 class, reachable as a module global; loopback only, Windows only |
 
 ### 3. Execute a process or native code
 
@@ -161,6 +167,7 @@ only the *decision* uses the resolved path.
 | Attack | Layer | Status |
 |---|---|---|
 | `import` a module outside `python-import=` | `guard_import.GuardFinder.find_spec` denies via `_is_import_allowed` → `raise RuleModuleNotFoundError`; the finder is inserted at `sys.meta_path[0]` when the rules are activated | **Blocked — demonstrated** (`test_guard_import.py`, `test_guard_escape_fixes.py::test_find_spec_denies_a_module_outside_the_rules`) |
+| Unhook the finder from `sys.meta_path`, or insert a finder ahead of it | `sys.meta_path` stays a writable list, but `guard_import._audit_import`, a PEP 578 audit hook installed with the finder, sees the live list on every `import` event and moves the guard finder back to its head (restoring it if it was dropped) before CPython walks it, so the next import is checked and the other finders, reached through `GuardFinder`'s delegation, keep working; a `sys.meta_path` that is no longer a list refuses the import. Python offers no way to remove an audit hook | **Blocked — demonstrated** (`test_escape_pysandbox.py::test_tampering_with_meta_path_leaves_the_next_import_guarded`, `test_a_framework_finder_ahead_of_the_guard_keeps_working`) |
 | Empty rule set treated as "no filter" | empty `_rules` is deny-all, wildcard `("*",)` is allow-all (`guard_import._is_import_allowed`) | **Blocked — demonstrated** (`test_no_import_rule_denies_every_module`, `test_wildcard_import_rule_allows_every_module`) |
 | Reach a module already in `sys.modules` (e.g. `os`, pre-imported by the framework) | `find_spec` is not consulted for a cached module — but its **sensitive functions** are still denied by objective 3 | **Reasoned**: import rights and call rights are deliberately distinct (`guard_api.py` docstring); a reachable `os` module is not a reachable `os.system` |
 
@@ -173,7 +180,7 @@ only the *decision* uses the resolved path.
 | Rebind the call-site alias instead of the flag: `guard_api._lc_is_armed = lambda: False` | `guard_api` imports `is_armed` under the name `_lc_is_armed`, binding the function by value, so the alias is a second, independent switch read by every wrapper | **Open — reasoned** |
 | Reach the unguarded original through `__wrapped__` | `guard_wraps.guard_wraps()` replaces `functools.wraps` in the five guards: it restores `__signature__`, then drops the back-reference | **Closed** (the guarded callable does not carry `__wrapped__`; `test_guard_escape_fixes.py`) |
 | Reach the original through the wrapper's own closure cell (`__closure__[i].cell_contents`) or `gc.get_referents` | a Python wrapper necessarily holds a reference to what it wraps; hiding the name does not hide the object | **Open — by construction** |
-| Obfuscated name construction (`'__sub'+'classes__'`, `chr()` chains, hex-decoded `__import__`) | static name scanning is a courtesy, not a barrier — runtime-built names are never seen | **Open — demonstrated** (`test_escape_pysandbox.py::test_escape_with_obfuscated_strings`) |
+| Obfuscated name construction (`getattr(os, "sy" + "stem")`, `chr()` chains, hex-decoded names) | guard_api wraps the function, not the source text, so the check runs at the call however the name was built; a name that reaches no guarded call (`'__sub'+'classes__'`) is the `__subclasses__` row above | **Closed for guarded calls** (`test_escape_pysandbox.py::test_a_name_built_at_run_time_is_refused_at_the_call`) |
 
 These are the defining limits of a patch-based layer, not defects to be fixed
 in it. They are why the OS sandbox exists.
@@ -299,10 +306,20 @@ uv run pytest tests/unit_tests/guard/test_guard_api.py \
               tests/unit_tests/test_learning.py -v
 ```
 
-At the time of writing this run reports **14 passed, 6 xfailed** for the escape
-files and **190 passed, 1 skipped, 1 xfailed** for the guard corpus. The six
-`xfail` entries of the escape files are the open escapes in objectives 5 and 6;
-the corpus `xfail` is `test_guard_api.py::test_the_unpickler_route_is_guarded`,
+At the time of writing this run reports **20 passed, 3 xfailed** for the escape
+files and **197 passed, 4 skipped, 1 xfailed** for the guard corpus on Linux
+(three skips are the Windows-only twins of `test_armed_denies_the_windows_twins`,
+one is `test_os_chflags_and_lchflags`). The three `xfail` entries of the escape
+files are the open escapes: `test_escape_with_subclasses` (objective 6),
+`test_escape_with_globals_introspection` (objective 4), and
+`test_escape_with_pickle_blocked` (the pickle entry of
+[inert guards](#guards-that-are-inert-by-design): removing `pickle` from
+`sys.modules` blocks nothing). Tampering with `sys.meta_path`, a hostile pickle
+and a name built at run time are no longer listed: the import audit hook puts
+the finder back at the head once it is unhooked or overtaken, as
+`test_tampering_with_meta_path_leaves_the_next_import_guarded` shows, and once armed, guard_api refuses `pickle.loads` and the
+call a built name reaches, as `test_a_hostile_pickle_is_refused_once_armed` and
+`test_a_name_built_at_run_time_is_refused_at_the_call` show; the corpus `xfail` is `test_guard_api.py::test_the_unpickler_route_is_guarded`,
 which records that `pickle.Unpickler` is an immutable C type. All are
 `strict=True`, so if any is ever closed, the XPASS fails the suite and this page
 must change with it.
@@ -310,6 +327,6 @@ must change with it.
 Bottom line: the Python layer denies every sensitive operation from
 cooperative code and pins each denial to a test; against hostile bytecode it
 raises cost and provides learning-mode visibility, while the class-hierarchy
-walk, the wrappers' closure originals, `sys.meta_path`, `ctypes.pythonapi`,
+walk, the wrappers' closure originals, `ctypes.pythonapi`,
 `pickle`, and the arming flag remain reachable by design. Containing those is
 the OS sandbox's role, stated plainly rather than papered over.
