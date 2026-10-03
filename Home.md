@@ -6,6 +6,7 @@ Index of the documentation pages.
 
 - [Implementation](implementation) — how the framework is put together.
 - [Roadmap](roadmap) — planned work and direction.
+- [Releasing](release) — how a pre-release reaches test.pypi.org and Docker Hub (maintainers).
 - [Use cases](use-cases) — agent skills, tools and MCP servers, AI coding agents, dependency updates, CI.
 - [FAQ](faq) — common questions.
 - [Alternatives](alternatives) — comparison with eighteen other sandboxes, frameworks and cloud services.
