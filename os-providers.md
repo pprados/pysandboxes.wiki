@@ -46,11 +46,11 @@ So a ❌ means "*this technology does not deal with that concern*", never "*that
 | • port                   |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         |
 | OS-sandbox               |  ❌   |     ❌      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         |
 | Vm compatible            |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         |
-| **Container compatible** |      |            |           |           |           |        |                  |
-| • Docker / Podman        |  ✅   |     ✅      |     ✅     |     ❌     |     ❌     |     ❌  |        ✅         |
+| **Docker / Podman**      |      |            |           |           |           |        |                  |
+| • unprivileged           |  ✅   |     ✅      |     ✅     |     ❌     |     ❌     |     ❌  |        ✅         |
 | • --privileged           |  ✅   |     ✅      |     ✅     |     ✅     |     ✅     |     ❌  |        ✅         |
 | **Kubernetes**           |      |            |           |           |           |        |                  |
-| • kube                   |  ✅   |     ✅      |     ✅     |     ❌     |     ❌     |     ❌  |        ✅         |
+| • unprivileged pod       |  ✅   |     ✅      |     ✅     |     ❌     |     ❌     |     ❌  |        ✅         |
 | • SYS_ADMIN              |  ✅   |     ✅      |     ✅     |     ✅     |     ✅     |     ❌  |        ❌         |
 | • NET_ADMIN              |  ✅   |     ✅      |     ✅     |     ✅     |     ✅     |     ❌  |        ❌         |
 | **Extra**                |      |            |           |           |           |        |                  |
@@ -68,7 +68,7 @@ For **qemu**, the resource that is bounded is memory: `qemu.memory` caps guest R
 
 A `❌` in the **py-sandbox** column is a deliberate posture, not a gap: with `py-sandbox=False` (or `--py-sandbox=False`) the Python layer is switched off on purpose, so `python-api=`, `eval-*`, `import=`, the Python-code guard and, on **landlock**, `ignore=` stop being enforced. Only the OS layer of the chosen technology remains. Use it when the sandboxed code is trusted not to attack the interpreter itself and you want the OS boundary alone; keep the Python layer on otherwise.
 
-The parent deserializes what the sandboxed child returns over the local SSE transport. Reconstructing a returned object can run arbitrary code in the parent, outside the sandbox, so that channel is filtered by a restricted unpickler. On the result channel the guard is a fail-open denylist of dangerous gadgets, on by default; turn it off with `remote-result-guard=false` only if a legitimate return value is wrongly rejected. It affects only the result denylist: the opcode prescan, the anti-DoS budgets, and the exception-channel guard stay on regardless.
+The parent deserializes what the sandboxed child returns over the local SSE transport. Reconstructing a returned object can run arbitrary code in the parent, outside the sandbox, so that channel is filtered by a restricted unpickler. On the result channel the guard is a fail-open denylist of dangerous gadgets, on by default; turn it off with `remote-result-guard=false` only if a legitimate return value is wrongly rejected. `remote-result-mode=data-only` is an opt-in stricter mode that rejects object reconstruction opcodes before unpickling and accepts only primitive data and built-in containers. Learning mode recommends a result mode from observed pickle opcodes and warns in the generated rules if application objects are needed.
 
 On the exception channel the guard is fail-closed, and an exception's state routinely holds a type it refuses — `httpx.ConnectError` carries the `httpx.Request` it failed on. So the child also sends a descriptor of the exception (class, message, denials), and the parent falls back to it rather than losing the refusal. An exception that crosses that way keeps its class, its message, its traceback and `sandbox_denials(e)`, but arrives **without its attributes**: `except httpx.ConnectError as e` still works, `e.request` does not. See [here](transport-unpickle-guard).
 
@@ -110,3 +110,17 @@ Depending on your level of paranoia, you can choose a suitable approach.
 |    16    | with sandboxes() | bwrap/firejail |    Yes     |     yes      |
 |    17    | python-sb        | qemu           |    Yes     |      no      |
 |    18    | with sandboxes() | qemu           |    Yes     |      no      |
+
+## Recommendations
+
+- Nest an OS provider around the py-sandbox rather than replacing it: the union of both layers is your actual protection.
+- Keep the Python layer on. Set `py-sandbox=False` only when the sandboxed code is trusted not to attack the interpreter itself.
+- On a managed Kubernetes cluster, verify that the node kernel exposes Landlock before relying on it.
+- Leave the result guard on. Turn it off with `remote-result-guard=false` only if a legitimate return value is wrongly rejected.
+- After a learning phase, add *manually* the network rules that compiled code needs: learning runs under `subprocess` and cannot see them.
+
+## References
+
+- [bubblewrap](https://github.com/containers/bubblewrap), [firejail](https://github.com/netblue30/firejail), [unshare](https://man7.org/linux/man-pages/man2/unshare.2.html), [landlock](https://landlock.io/), [qemu](https://www.qemu.org/)
+- Provider pages: [bwrap](bwrap), [firejail](firejail), [unshare](unshare), [landlock](landlock), [qemu](qemu)
+- [Database drivers](database), [transport unpickle guard](transport-unpickle-guard)
