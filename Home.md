@@ -16,6 +16,7 @@ Index of the documentation pages.
 
 - [Weaknesses](weaknesses) — the known limits of the Python layer, stated plainly.
 - [Security assessment of the Python layer](audit-python-security) — attacks and what stops them.
+- [Native guard study and decision](native-guard-study) — why the general C-extension approach was not pursued.
 - [Security assessment of the eval-* guard](audit-eval-security) — attacks against dynamically evaluated code.
 - [The transport unpickle guard](transport-unpickle-guard) — how the parent safely deserializes what the sandboxed child sends back.
 - [Dynamically evaluated code](eval) — the `eval-*` rules.
