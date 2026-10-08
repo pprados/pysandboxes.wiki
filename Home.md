@@ -1,48 +1,48 @@
-# PySandboxes wiki
+# PySandboxes documentation
 
-Index of the documentation pages.
+This index is organized around common reader tasks. Start with a working
+example, understand the security model and its limits, then select a provider
+and verify the scenarios your application needs.
 
-## Design and overview
+## Get started and configure
 
-- [Implementation](implementation) — how the framework is put together.
-- [Roadmap](roadmap) — planned work and direction.
-- [Releasing](release) — how a pre-release reaches test.pypi.org and Docker Hub (maintainers).
-- [Images on Docker Hub](docker-hub) — pulling and running the published provider images.
-- [Use cases](use-cases) — agent skills, tools and MCP servers, AI coding agents, dependency updates, CI.
-- [FAQ](faq) — common questions.
-- [Alternatives](alternatives) — comparison with eighteen other sandboxes, frameworks and cloud services.
-- [Configuration files](configuration) — where `.py-sandboxes` is looked up, `include`, and integration in a module.
+- [Quick start and use cases](https://github.com/pprados/pysandboxes/blob/develop/README.md) — run an application in complete mode and follow links to partial mode.
+- [Configuration files](configuration) — locate `.py-sandboxes`, compose files with `include`, and configure a module.
+- [FAQ](faq) — answers to common usage and troubleshooting questions.
+- [Samples](samples) — framework integrations and instructions for running the sample projects.
+- [Integrating with the MCP SDK](mcp) — configure a sandbox for an MCP server.
+- [Database](database) — use the database-backed data table.
 
-## Security model
+## Understand the security model
 
-- [Weaknesses](weaknesses) — the known limits of the Python layer, stated plainly.
-- [Security assessment of the Python layer](audit-python-security) — attacks and what stops them.
-- [Native guard study and decision](audit-native-guard-study) — why the general C-extension approach was not pursued.
-- [Security assessment of the eval-* guard](audit-eval-security) — attacks against dynamically evaluated code.
-- [The transport unpickle guard](transport-unpickle-guard) — how the parent safely deserializes what the sandboxed child sends back.
-- [Dynamically evaluated code](eval) — the `eval-*` rules.
-- [Related CVEs](related-cves) — published vulnerabilities in agent frameworks.
+- [Weaknesses](weaknesses) — known limits and residual risks of the Python layer.
+- [Security assessment of the Python layer](audit-python-security) — attacks, mechanisms, regression tests, and open paths.
+- [Security assessment of dynamically evaluated code](audit-eval-security) — the `eval-*` guard's behavior and limits.
+- [Dynamically evaluated code](eval) — configuration reference for the `eval-*` rules.
+- [Transport unpickle guard](transport-unpickle-guard) — validation of objects received from the sandbox child.
+- [Native guard study](audit-native-guard-study) — the native-extension approach considered and the decision made.
+- [Related CVEs](related-cves) — published vulnerabilities in adjacent agent frameworks.
 
-## OS-level sandbox providers
+## Choose and operate an OS provider
 
-- [Choosing a provider](os-providers) — what each technology enforces, and the paranoia levels.
-- [Bubblewrap (bwrap)](bwrap)
+- [Provider comparison](os-providers) — enforcement mechanisms, prerequisites, compatibility, and trade-offs.
+- [Landlock](landlock)
+- [Bubblewrap (`bwrap`)](bwrap)
 - [Firejail](firejail)
 - [Unshare](unshare)
 - [QEMU](qemu)
-- [LandLock](landlock)
+- [DNS and network filtering](dns) — DNS resolution and `iptables` behavior.
+- [Docker Hub images](docker-hub) — pull and run published provider images.
 
-## Networking and integration
+## Test and evaluate
 
-- [DNS and iptables](dns) — name resolution and network filtering.
-- [Database](database) — the data-table backend.
-- [Integrating with the MCP SDK](mcp)
+- [Test coverage map](tests) — test suites, provider matrix, skipped scenarios, and approximate counts.
+- [Alternative sandboxes](alternatives) — comparison with other sandboxes, frameworks, and hosted services.
+- [Use cases](use-cases) — threat scenarios and suitable isolation levels.
 
-## Testing and samples
+## Maintain and explore the project
 
-- [Test coverage map](tests) — what is exercised, where.
-- [Samples](samples) — worked examples.
-
-## Research
-
-- [Confining Python by observation](https://github.com/pprados/pysandboxes/blob/develop/research/confining-python-by-observation.md) — the conceptual paper behind the design.
+- [Implementation](implementation) — framework architecture and execution flow.
+- [Roadmap](roadmap) — planned work and project direction.
+- [Releasing](release) — release and publication process for maintainers.
+- [Confining Python by observation](https://github.com/pprados/pysandboxes/blob/develop/research/confining-python-by-observation.md) — research background for the policy-learning approach.

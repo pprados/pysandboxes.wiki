@@ -15,9 +15,26 @@ structured, test-pinned matrix and names the enforcing function or class for
 every row. Read [implementation](implementation) first if you need to know
 *how* the patching works before reasoning about *what it stops*.
 
+**Verification date: 2026-10-06.** The focused test modules cited by this
+assessment reported 261 passed, 6 failed, 3 skipped and 4 expected failures on
+Python 3.13.5. All six failures require creating or binding sockets; the
+execution environment returns `PermissionError: [Errno 1] Operation not
+permitted`. This run therefore does not revalidate those socket rows. The
+individual evidence labels below remain scoped to their named tests and
+configurations.
+
 The separate [native guard study](audit-native-guard-study) evaluates C wrappers and
 CPython audit hooks as ways to reduce introspection of original functions. It
 records the prototype results and why a general native layer was not pursued.
+
+## Summary
+
+This assessment concerns the Python interception layer, not the OS boundary.
+It documents both tested refusals and routes that remain open to arbitrary
+Python code. Treat `Blocked — demonstrated` as a result for the named test and
+configuration, not as proof that every equivalent attack is blocked. Treat
+`Reasoned` as source analysis that has not been pinned by an isolated payload.
+The [weaknesses page](weaknesses) gives the short operational summary.
 
 ---
 
@@ -202,12 +219,12 @@ in it. They are why the OS sandbox exists.
 
 ### 8. Attack the IPC channel
 
-The main process talks to the sandboxed child over SSE on localhost.
+The main process talks to the sandboxed child over SSE, on local HTTP.
 
 | Attack | Layer | Status |
 |---|---|---|
-| Call the SSE endpoint without the token | Bearer-token check, request refused on mismatch (`remote/sse_server_daemon`) | **Blocked — reasoned** (token is a per-run UUID minted in `python_sb`) |
-| Reach the endpoint from another local process | bound to `localhost` with a random free port (`remote/client_subprocess_sse_daemon.find_free_port`) + the token above | **Reasoned**: raises cost; a co-resident process that can read the port and token is not stopped by this layer ([weaknesses.md](weaknesses)) |
+| Call the SSE endpoint without the token | Bearer-token check, compared in constant time, request refused on mismatch (`remote/sse_server_daemon`) | **Blocked — reasoned** (token is a per-run UUID minted in `python_sb`) |
+| Reach the endpoint from another local process | the daemon listens on `127.0.0.1` when the child shares the host network (`subprocess`, `landlock`, `bwrap` with the host network, `firejail` without `--net`); on every interface only inside its own network namespace or VM (`unshare`, `bwrap` with slirp4netns, `firejail --net=<bridge>`, `qemu`), where the host reaches it through the forward. Random free port (`remote/client_subprocess_sse_daemon.find_free_port`) + the token above | **Reasoned**: raises cost; a co-resident process that can read the port and token is not stopped by this layer ([weaknesses.md](weaknesses)) |
 
 ### 9. Poison learning mode
 
