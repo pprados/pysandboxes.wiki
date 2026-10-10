@@ -182,6 +182,18 @@ name of an `ast` node class**, mixed freely — the same shape as
 Async is neither privileged nor special-cased: `eval-syntax=async` opens it,
 its absence closes it, exactly like `loop`.
 
+Some statements belong to no group and are granted only by their node name:
+`match` (`Match`, `match_case` and the `Match*` patterns), type aliases and
+parameters (`TypeAlias`, `TypeVar`, `ParamSpec`, `TypeVarTuple`), `Global`,
+`Nonlocal`, `Delete` and `Assert`. `Starred` sits in `subscript`, so granting
+that group also grants unpacking (`f(*args)`, `a, *b = c`).
+
+Writing never reaches the data the application hands in. `obj.x = v` and `del obj.x` are refused whatever the
+rules. `obj[k] = v`, `obj[k] += v` and `del obj[k]` are refused at runtime on an object passed through `names=`
+or present in the namespace when the evaluation starts; a list or dict the evaluated code builds itself stays
+writable. An object nested in a supplied one (`data["rows"][0] = v`) is not covered: hand in a copy when that
+matters.
+
 A new Python release that adds a node makes that node **refused by default** —
 the safe direction.
 
@@ -386,9 +398,13 @@ Under `adaptive`:
 
 | Call | Namespace used | Warning |
 |---|---|---|
-| `eval(e, {"__builtins__": {}}, {})` | the caller's, untouched | none |
-| `eval(e, {"helper": f}, {})` | the caller's, plus `__builtins__` from `eval-call` | graded |
+| `eval(e, {"__builtins__": {}}, {})` | the caller's, plus the guard's helpers | none |
+| `eval(e, {"helper": f}, {})` | the caller's, plus `__builtins__` from `eval-call` and the guard's helpers | graded |
 | `eval(e)` | built entirely from `eval-call` | none |
+
+The helpers, every name starting with `__sb_`, stay in the caller's dict after
+the call: a function the evaluated code defines calls them each time it runs,
+long after `eval` or `exec` returned. The evaluated code cannot name them.
 
 If supplied globals omit `__builtins__`, CPython normally injects builtins.
 `adaptive` and `closed` replace that implicit namespace with the names in
@@ -538,8 +554,9 @@ eval-max-call-depth=20KB
 ### `eval-max-depth`
 
 Default `20`. **Static** AST nesting accepted before the code runs. Distinct
-from `eval-max-call-depth`: this one bounds a deeply nested literal that would
-blow the stack inside the parser itself.
+from `eval-max-call-depth`: this one bounds a deeply nested expression before
+the guard walks it. CPython's parser refuses the deepest ones itself, with a
+`SyntaxError` (more than 200 nested brackets, for instance).
 
 ```ini
 # Valid
@@ -547,7 +564,7 @@ eval-max-depth=20
 ```
 
 ```python
-eval("[" * 5000 + "]" * 5000)   # refused before execution
+eval("-" * 3000 + "1")   # refused before execution, by eval-max-depth
 ```
 
 ---
@@ -571,9 +588,10 @@ eval("[" + ", ".join("1" for _ in range(10_000)) + "]")
 
 ### `eval-max-alloc`
 
-Default `10MB`. Bound on what the rewritten operators may allocate. `**`, `*`
-and `+` are checked **before** the operation, because the damage is done
-inside C otherwise.
+Default `10MB`. Bound on what the rewritten operators may allocate. `**`, `*`,
+`+` and `<<` are checked **before** the operation, because the damage is done
+inside C otherwise. So is the width or precision of a format spec, which pads
+the result from a few characters: `%`, f-strings, `format` and `str.format`.
 
 ```ini
 # Valid
@@ -600,7 +618,8 @@ A blocking C call — catastrophic backtracking in `re`, a native library —
 never returns to a check point. The caller gets its `EvalInterrupted` and
 **the thread keeps burning CPU**, cumulatively across calls. Counting them and
 refusing beyond a threshold is a mitigation; the real guarantee is the OS
-layer, where a timeout is a process kill.
+layer, where a timeout is a process kill. A worker whose call finally returns
+no longer counts.
 
 ```ini
 # Valid
@@ -702,6 +721,10 @@ Two emission rules worth knowing:
   observed**, so learning never grants more than it saw;
 - **never a pattern**. Generalising from a sample is precisely what learning
   must not do.
+
+Learn only over trusted, representative input. Learning grants whatever the
+evaluated code used, so a learning run fed untrusted input writes into the
+profile what that input asked for.
 
 When `adaptive` honours a caller-supplied context, `eval-call` is not
 consulted for the namespace, so emitting it would produce rules that are at
@@ -1059,8 +1082,8 @@ Stated plainly so no one reads more into the guard than it offers.
   none returns to a check point. Mitigated by
   [`eval-max-leaked-threads`](#eval-max-leaked-threads), guaranteed only by
   the OS layer.
-- **Memory outside the rewritten operators.** `eval-max-alloc` bounds `+`, `*`
-  and `**`, not the process.
+- **Memory outside the rewritten operators.** `eval-max-alloc` bounds `+`, `*`,
+  `**`, `<<` and format widths, not the process.
 - **CPython bugs.** A segfault or an interpreter escape is out of reach of any
   AST-level guard.
 - **Side effects of allowed calls.** If `eval-call` grants a function that

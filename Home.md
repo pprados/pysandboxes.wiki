@@ -37,12 +37,14 @@ and verify the scenarios your application needs.
 ## Test and evaluate
 
 - [Test coverage map](tests) — test suites, provider matrix, skipped scenarios, and approximate counts.
+- [Learning from tests](learning-from-tests) — use full or partial test runs to discover and review sandbox permissions.
 - [Alternative sandboxes](alternatives) — comparison with other sandboxes, frameworks, and hosted services.
 - [Use cases](use-cases) — threat scenarios and suitable isolation levels.
 
 ## Maintain and explore the project
 
 - [Implementation](implementation) — framework architecture and execution flow.
+- [Coding-agent skills and plugin](coding-agents) — learn and review rules from tests with a human approval gate.
 - [Roadmap](roadmap) — planned work and project direction.
 - [Releasing](release) — release and publication process for maintainers.
 - [Confining Python by observation](https://github.com/pprados/pysandboxes/blob/develop/research/confining-python-by-observation.md) — research background for the policy-learning approach.
