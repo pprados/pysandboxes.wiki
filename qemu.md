@@ -28,6 +28,12 @@ The host starts a QEMU virtual machine with a cloud image (Debian/Ubuntu) and a 
 | **Dependencies**    | Cloud image to download (Debian/Ubuntu), `genisoimage` or `mkisofs` for the NoCloud ISO, QEMU binary.                         |
 | **Debug**           | Kernel/cloud-init output is hidden by default; set `qemu.show_boot_console=true` and inspect the console log to troubleshoot. |
 
+## Security limitations
+
+The provider now passes QEMU's `readonly=on` option for every host share corresponding to an `expose-ro` rule. A regression test boots the guest and verifies native `libc.open(O_WRONLY | O_TRUNC)` is refused and the host sentinel remains unchanged: [QEMU read-only share test](https://github.com/pprados/pysandboxes/blob/develop/tests/integration_tests/test_qemu_readonly_share.py). This fixes the previously reproduced host-file write through an `expose-ro` share; it does not establish protection against a QEMU hypervisor escape.
+
+QEMU mount setup still contains paths that ignore mount-command failures. Those paths were confirmed in source but have not been reproduced with guest fault injection; a failed optional mount may leave the requested path unmounted while startup continues.
+
 
 ## How it works
 
