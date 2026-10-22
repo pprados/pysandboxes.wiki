@@ -54,6 +54,7 @@ PySandboxes runs Python under a deny-by-default policy stored in `.py-sandboxes`
 - [Firejail](firejail)
 - [Unshare](unshare)
 - [QEMU](qemu)
+- [macOS `sandbox-exec` (Seatbelt)](sandbox-exec)
 - [DNS and network filtering](dns): DNS resolution and `iptables` behavior.
 - [Docker Hub images](docker-hub): pull and run published provider images.
 
