@@ -7,7 +7,7 @@ Choose the protection level by threat:
 
 - **Misused trusted code:** Python rules block ungranted operations, including misuse through an LLM.
 - **Hostile code:** Python rules are insufficient. `ctypes`, native extensions, and shell commands can bypass them.
-  Use a kernel provider such as `bwrap`, `landlock`, `unshare`, or `qemu` ([provider guide](os-providers)).
+  Use a kernel provider such as `bwrap`, `landlock`, `unshare`, `qemu`, or `gvisor` ([provider guide](os-providers)).
 
 ## What the rule file does not show
 

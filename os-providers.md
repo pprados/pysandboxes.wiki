@@ -20,8 +20,9 @@ Start here; the matrix below gives the detail behind each line.
 | Default on Linux: nothing to install, no privilege, files and TCP ports | `landlock` |
 | Untrusted native code, or host and UDP filtering | `bwrap` or `unshare` |
 | Strongest separation, in a VM (more than 20 s to start) | `qemu` |
+| Compiled code or kernel exploits, user-space kernel, starts in about a second | `gvisor` |
 | Resource limits and seccomp | `firejail` |
-| Inside Docker or Podman | `landlock` or `qemu` unprivileged; `unshare` or `bwrap` with `--privileged` |
+| Inside Docker or Podman | `landlock` or `qemu` unprivileged; `unshare`, `bwrap` or `gvisor` with `--privileged` |
 | Files and ports on macOS (Seatbelt, no host filtering) | [`sandbox-exec`](sandbox-exec) |
 | Process separation only, no OS boundary (also on macOS, and the only choice on Windows) | `subprocess` |
 
@@ -39,6 +40,7 @@ The providers that can wrap the Python sandbox are:
 | [unshare](https://man7.org/linux/man-pages/man2/unshare.2.html) | [here](unshare)                    | • Disk mapping (without rename)<br/>• File filtering<br/>• Network filtering | This is a technology that allows isolating a Linux process at the disk and network levels using `unshare`, `slirp4netns` and `iptables`. |
 | [landlock](https://landlock.io/)                                | [here](landlock)                   | • Directory access<br/>• Network TCP port filtering                          | This is a technology that allows an auto isolation inside a Linux process.                                                               |
 | [qemu](https://www.qemu.org/)                            | [here](qemu)                       | • Total emulation of OS and CPU                                              | No need of privilege. Use KVM if it's possible, else use the emulation.                                                                  |
+| [gvisor](https://gvisor.dev)                             | [here](gvisor)                     | • User-space kernel (Sentry)<br/>• Disk mapping<br/>• File filtering<br/>• Network filtering | `runsc` in a private network namespace filtered by `iptables`, with `slirp4netns`. |
 | sandbox-exec | [here](sandbox-exec) | • Seatbelt path and port filtering<br/>• Deprecated by Apple<br/>• No remote host/IP filtering | Legacy macOS-only profile launcher. |
 | [appcontainer](appcontainer) | [here](appcontainer) | • File ACLs<br/>• AppContainer network capabilities<br/>• Job Object | Windows-only provider; its administrator and standard-user suites pass, and `cross-os.yml` runs them on the Windows runner. |
 
@@ -48,35 +50,35 @@ A ❌ means the provider does not enforce that control. The Python layer may sti
 
 [`sandbox-exec`](sandbox-exec) is the macOS provider. Apple has deprecated the command, and it creates no namespace, so it is not a VM boundary. See [the provider page](sandbox-exec) before selecting it.
 
-| Guard                    | none | py-sandbox | landlock  |  unshare  |   bwrap   | firejail |       qemu       | sandbox-exec | appcontainer¹ |
-|--------------------------|:----:|:----------:|:---------:|:---------:|:---------:|:------:|:----------------:| :----------: |:-----------:|
-| Isolation                |  ❌   |  Process   | Linux ABI | Namespace | Namespace | Namespace | VM+<br/>emulator | Seatbelt | AppContainer |
-| Python code              |  ❌   |     ✅      |     ❌     |     ❌     |     ❌     |     ❌  |        ❌         | ❌ | ❌ |
-| Compiled code            |  ❌   |     ❌      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ |
-| env                      |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ |
-| import                   |  ❌   |     ✅      |     ❌     |     ❌     |     ❌     |     ❌  |        ❌         | ❌ | ❌ |
-| expose-ro/rw=path        |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ |
-| ignore=*                 |  ❌   |     ✅      |     ❌     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | Partial² |
-| python-api=*             |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ❌ |
-| eval-*                   |  ❌   |     ✅      |     ❌     |     ❌     |     ❌     |     ❌  |        ❌         | ❌ | ❌ |
-| **Network**              |      |            |           |           |           |        |                  |  |  |
-| • TCP                    |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | Partial³ |
-| • UDP                    |  ❌   |     ✅      |     ❌     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | Partial³ |
-| • host                   |  ❌   |     ✅      |     ❌     |     ✅     |     ✅     |     ✅  |        ✅         | ❌ | ❌³ |
-| • port                   |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ❌³ |
-| OS-sandbox               |  ❌   |     ❌      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ |
-| Vm compatible            |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ |
-| **Docker / Podman**      |      |            |           |           |           |        |                  |  |  |
-| • unprivileged           |  ✅   |     ✅      |     ✅     |     ❌     |     ❌     |     ❌  |        ✅         | n/a | n/a |
-| • --privileged           |  ✅   |     ✅      |     ✅     |     ✅     |     ✅     |     ❌  |        ✅         | n/a | n/a |
-| **Kubernetes**           |      |            |           |           |           |        |                  |  |  |
-| • unprivileged pod       |  ✅   |     ✅      |     ✅     |     ❌     |     ❌     |     ❌  |        ✅         | n/a | n/a |
-| • SYS_ADMIN              |  ✅   |     ✅      |     ✅     |     ✅     |     ✅     |     ❌  |        ❌         | n/a | n/a |
-| • NET_ADMIN              |  ✅   |     ✅      |     ✅     |     ✅     |     ✅     |     ❌  |        ❌         | n/a | n/a |
-| **Extra**                |      |            |           |           |           |        |                  |  |  |
-| • Resource limits        |  ❌   |     ❌      |     ❌     |     ❌     |     ❌     |     ✅  |        ✅         | ❌ | ❌ |
-| • Seccomp                |  ❌   |     ❌      |     ❌     |     ❌     |     ❌     |   ✅    |        ✅         | ❌ | n/a |
-| • Latency                | <1s  |    <1s     |    <1s    |    <1s    |    <1s    |    <1s |      >20s        | <1s | Pending |
+| Guard                    | none | py-sandbox | landlock  |  unshare  |   bwrap   | firejail |       qemu       | gvisor | sandbox-exec | appcontainer¹ |
+|--------------------------|:----:|:----------:|:---------:|:---------:|:---------:|:------:|:----------------:|:--------:| :----------: |:-----------:|
+| Isolation                |  ❌   |  Process   | Linux ABI | Namespace | Namespace | Namespace | VM+<br/>emulator | User-space<br/>kernel | Seatbelt | AppContainer |
+| Python code              |  ❌   |     ✅      |     ❌     |     ❌     |     ❌     |     ❌  |        ❌         | ❌ | ❌ | ❌ |
+| Compiled code            |  ❌   |     ❌      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ | ✅ |
+| env                      |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ | ✅ |
+| import                   |  ❌   |     ✅      |     ❌     |     ❌     |     ❌     |     ❌  |        ❌         | ❌ | ❌ | ❌ |
+| expose-ro/rw=path        |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ | ✅ |
+| ignore=*                 |  ❌   |     ✅      |     ❌     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ | Partial² |
+| python-api=*             |  ❌   | ✅ |  ❌  |  ❌  |  ❌  |  ❌  |  ❌  |  ❌  |  ❌  |  ❌  |
+| eval-*                   |  ❌   |     ✅      |     ❌     |     ❌     |     ❌     |     ❌  |        ❌         | ❌ | ❌ | ❌ |
+| **Network**              |      |            |           |           |           |        |                  |  |  |  |
+| • TCP                    |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ | Partial³ |
+| • UDP                    |  ❌   |     ✅      |     ❌     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ | Partial³ |
+| • host                   |  ❌   |     ✅      |     ❌     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ❌ | ❌³ |
+| • port                   |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ | ❌³ |
+| OS-sandbox               |  ❌   |     ❌      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ | ✅ |
+| Vm compatible            |  ❌   |     ✅      |     ✅     |     ✅     |     ✅     |     ✅  |        ✅         | ✅ | ✅ | ✅ |
+| **Docker / Podman**      |      |            |           |           |           |        |                  |  |  |  |
+| • unprivileged           |  ✅   |     ✅      |     ✅     |     ❌     |     ❌     |     ❌  |        ✅         | ❌ | n/a | n/a |
+| • --privileged           |  ✅   |     ✅      |     ✅     |     ✅     |     ✅     |     ❌  |        ✅         | ✅ | n/a | n/a |
+| **Kubernetes**           |      |            |           |           |           |        |                  |  |  |  |
+| • unprivileged pod       |  ✅   |     ✅      |     ✅     |     ❌     |     ❌     |     ❌  |        ✅         | ❌ | n/a | n/a |
+| • SYS_ADMIN              |  ✅   |     ✅      |     ✅     |     ✅     |     ✅     |     ❌  |        ❌         | ✅ | n/a | n/a |
+| • NET_ADMIN              |  ✅   |     ✅      |     ✅     |     ✅     |     ✅     |     ❌  |        ❌         | ✅ | n/a | n/a |
+| **Extra**                |      |            |           |           |           |        |                  |  |  |  |
+| • Resource limits        |  ❌   |     ❌      |     ❌     |     ❌     |     ❌     |     ✅  |        ✅         | ❌ | ❌ | ❌ |
+| • Seccomp                |  ❌   |     ❌      |     ❌     |     ❌     |     ❌     |   ✅    |        ✅         | ❌ | ❌ | n/a |
+| • Latency                | <1s  |    <1s     |    <1s    |    <1s    |    <1s    |    <1s |      >20s        | ~1s | <1s | Pending |
 
 ¹ `appcontainer` is Windows-only: the Docker and Kubernetes rows do not apply. ² `ignore=` covers only paths present at launch, and their names may remain listable. ³ AppContainer denies outbound network access by default. An `ALLOW` `net=` rule grants a broad public-Internet or private-network capability; AppContainer itself does not filter host, port, protocol, or loopback. The Python guard checks the first three only while enabled, so native code can bypass those checks. Loopback is blocked by AppContainer even when a rule allows it.
 
@@ -84,7 +86,7 @@ QEMU passes the `readonly=on` export option for `expose-ro` mounts; an end-to-en
 
 On `sandbox-exec`, the `• host` row is ❌ because Seatbelt filters by protocol and port only: `net=ALLOW|TCP|203.0.113.7|443|OUT` becomes "TCP port 443, any remote host". Only the Python socket guard still checks the host, so with `py-sandbox=false` native code reaches any host on an allowed port. A port rule is still enforced by the kernel. When DNS (UDP 53) is allowed, the rule becomes a grant on the system resolver socket (`mDNSResponder`), not a UDP rule. Details: [network limitations](sandbox-exec#network-limitations).
 
-`ignore=` is enforced differently by each technology: **py-sandbox** and **firejail** make the path disappear (`FileNotFoundError`), **unshare** and **sandbox-exec** have the OS refuse it (`PermissionError`), and **bwrap** and **qemu** mask it, so a read succeeds and returns nothing. **landlock** denies access to a path but cannot hide one, so it has no equivalent: with `--py-sandbox=False` an ignored file stays readable there.
+`ignore=` is enforced differently by each technology: **py-sandbox** and **firejail** make the path disappear (`FileNotFoundError`), **unshare** and **sandbox-exec** have the OS refuse it (`PermissionError`), and **bwrap**, **qemu** and **gvisor** mask it, so a read succeeds and returns nothing. **landlock** denies access to a path but cannot hide one, so it has no equivalent: with `--py-sandbox=False` an ignored file stays readable there.
 
 **landlock** under Kubernetes needs no capability at all, which is why its three Kubernetes rows are identical: unlike **unshare** and **bwrap**, it never asks the pod for `SYS_ADMIN` or `NET_ADMIN`, it restricts itself from the inside. Its single requirement sits elsewhere, on the *node*: the kernel must expose Landlock ABI v4 (Linux 6.7+) for the provider's default TCP deny policy, and the ABI seen inside the pod is the node's, not the image's. On a managed cluster, where the node kernel is not yours to choose, verify it before relying on it. Native UDP remains outside Landlock's network controls.
 
@@ -132,34 +134,63 @@ To pin a provider so the environment cannot downgrade it, write it literally, e.
   the abstract ones created outside the sandbox are refused. A documented limit: for untrusted native code, use
   `bwrap` or `unshare`.
 - `qemu` runs a separate kernel: the host's `/run` is not visible.
+- `gvisor` binds no `/run` and starts `runsc` with `--host-uds=none`, which refuses any host Unix socket.
 
 An `expose-ro` or `expose-rw` rule naming a directory under `/run` gives those sockets back: write one only for a
 socket the program really needs.
 
-## Paranoia level
-Depending on your level of paranoia, you can choose a suitable approach.
+## Choosing by threat and cost
 
-| Paranoia | Py-sandbox       | os-sandbox     | docker/pod | --privileged |
-|:--------:|------------------|----------------|:----------:|:------------:|
-|    0     | python           | None           |     No     |              |
-|    1     | python-sb        | subprocess     |     No     |              |
-|    2     | with sandboxes() | subprocess     |     No     |              |
-|    3     | python-sb        | landlock       |     No     |              |
-|    4     | with sandboxes() | landlock       |     No     |              |
-|    5     | python-sb        | unshare        |     No     |              |
-|    6     | with sandboxes() | unshare        |     No     |              |
-|    7     | python-sb        | bwrap/firejail |     No     |              |
-|    8     | with sandboxes() | bwrap/firejail |     No     |              |
-|    9     | python-sb        | qemu + kvm     |     No     |              |
-|    10    | with sandboxes() | qemu + kvm     |     No     |              |
-|    11    | python-sb        | landlock       |    Yes     |      No      |
-|    12    | with sandboxes() | landlock       |    Yes     |      No      |
-|    13    | python-sb        | unshare        |    Yes     |     Yes      |
-|    14    | with sandboxes() | unshare        |    Yes     |     Yes      |
-|    15    | python-sb        | bwrap/firejail |    Yes     |     yes      |
-|    16    | with sandboxes() | bwrap/firejail |    Yes     |     yes      |
-|    17    | python-sb        | qemu           |    Yes     |      no      |
-|    18    | with sandboxes() | qemu           |    Yes     |      no      |
+Pick the provider from what the code you run can do, then check what the isolation costs. The two layers add up:
+keep `py-sandbox` on, and put one OS provider around it (see [Recommendations](#recommendations)).
+
+| Threat | Typical code | Python layer | OS provider | What stops the attack |
+|---|---|:---:|---|---|
+| Mistakes, no attacker | Your own scripts | on | `subprocess` | Process separation and the guards. No OS boundary |
+| Hostile Python, no native code | LLM-generated code, plugins | on | `landlock` (default) | The Python guards, plus a kernel ruleset on files and TCP ports |
+| Hostile native code | Dependencies with C extensions, `ctypes`, database drivers | on | `bwrap` or `unshare` | Mount and network namespaces: a path that is not exposed does not exist, the network is filtered |
+| Hostile native code, kernel exploits | Code that may attack the kernel itself | on | `gvisor` | The guest talks to a user-space kernel (Sentry), which makes a small set of host system calls |
+| Worst case, or another CPU | Code you cannot reason about | on | `qemu` | A VM with its own Linux kernel: the host kernel is out of the guest's reach |
+
+`firejail` is a variant of the namespace row for hosts that already have it: it adds resource limits and a seccomp
+filter. `sandbox-exec` (macOS) and `appcontainer` (Windows) are the choices on those systems.
+
+### What each costs
+
+Measured on one host with `py-sandbox=false`, one run each. Start-up counts the Python interpreter (0.13 s with
+`os-sandbox=none`). Read orders of magnitude, not a benchmark: run your own workload.
+
+| Provider | Start-up | 50 000 `os.stat` | Needs | Network filter |
+|---|---:|---:|---|:---:|
+| `none` | 0.13 s | 0.02 s | Nothing | ❌ |
+| `subprocess` | 0.30 s | 0.02 s | Nothing | ❌ |
+| `landlock` | 0.30 s | 0.02 s | Linux 6.7+ (Landlock ABI v4) | TCP ports |
+| `bwrap` | 0.31 s | 0.03 s | `bwrap`, user namespaces; filtering also `slirp4netns`, `iptables` | ✅ |
+| `firejail` | 0.51 s | 0.02 s | `firejail` | ✅ |
+| `unshare` | 1.43 s | 0.03 s | User namespaces, `slirp4netns`, `iptables` | ✅ |
+| `gvisor` (`systrap`) | 0.74 s | 0.16 s | `runsc`, `slirp4netns`, `iptables`, `/dev/net/tun` | ✅ |
+| `qemu` | 12.8 s | 0.06 s | `qemu-system`; KVM makes it faster | ✅ |
+
+Three consequences:
+
+- `gvisor` pays on system calls, not on computation: code that stays in the interpreter runs at the speed of the
+  others, while a loop of `stat`, `open` or socket calls is 6 to 8 times slower. Its `ptrace` and `kvm` platforms are
+  slower still on this host (see [gVisor](gvisor)).
+- `qemu` pays once, at start-up. Keep the sandbox alive across calls (`with sandboxes():`) instead of starting one per
+  call.
+- `landlock`, `bwrap` and `firejail` cost almost nothing, which is why the default is not the strongest provider: go
+  up only when the threat in the first table calls for it.
+
+### In Docker, Podman and Kubernetes
+
+A container adds a second boundary around the provider and takes nothing away from it.
+
+- `landlock` and `qemu` run without extra privilege.
+- `bwrap`, `unshare` and `gvisor` create namespaces of their own, which the default container confinement refuses:
+  lower it as each provider page describes, or use `--privileged`.
+- `firejail` does not run in a container, even with `--privileged`.
+- A container does not replace the provider: without one, the sandboxed code is separated from the container by the
+  Python layer alone.
 
 ## Recommendations
 
@@ -172,6 +203,6 @@ Depending on your level of paranoia, you can choose a suitable approach.
 
 ## References
 
-- [bubblewrap](https://github.com/containers/bubblewrap), [firejail](https://github.com/netblue30/firejail), [unshare](https://man7.org/linux/man-pages/man2/unshare.2.html), [landlock](https://landlock.io/), [qemu](https://www.qemu.org/)
-- Provider pages: [bwrap](bwrap), [firejail](firejail), [unshare](unshare), [landlock](landlock), [qemu](qemu)
+- [bubblewrap](https://github.com/containers/bubblewrap), [firejail](https://github.com/netblue30/firejail), [unshare](https://man7.org/linux/man-pages/man2/unshare.2.html), [landlock](https://landlock.io/), [qemu](https://www.qemu.org/), [gVisor](https://gvisor.dev)
+- Provider pages: [bwrap](bwrap), [firejail](firejail), [unshare](unshare), [landlock](landlock), [qemu](qemu), [gvisor](gvisor)
 - [Database drivers](database), [transport unpickle guard](transport-unpickle-guard)
