@@ -37,9 +37,9 @@ Planned work, in no committed order:
     - [X] podman (--privileged with unshare)
     - [X] kubernetes
     - [X] ~~Flatpak~~ (rejected: user-facing desktop packaging solution, unsuitable for a low-level programmatic execution library)
-  - [ ] VM
+  - [X] VM
     - [X] Qemu
-    - [X] ~~lxc~~ (rejected: system container manager, not a VM; requires full rootfs, host daemon, and subuid/bridge setup; redundant with bwrap and unshare using the same kernel namespaces with zero daemon overhead)
+    - [X] ~~lxc~~ (rejected: not a VM, and redundant with bwrap and unshare, which use the same kernel namespaces; measured on LXC 6.0.6, it enforces files and TCP/UDP rules and cgroup limits, but starts in about 0.25 s against 4 ms for bwrap and 1.5 ms for unshare, and needs newgidmap, slirp4netns and setpriv to match them)
     - [X] ~~vagrant~~ (rejected: developer environment orchestrator on top of third-party hypervisors, not a runtime sandbox; multi-second startup latency and heavy dependencies)
   - [ ] micro-VM
     - [ ] [QEMU-microvm](https://www.qemu.org/docs/master/system/i386/microvm.html) (fast QEMU machine type, boots in ~100ms without PCI/ACPI overhead)
@@ -64,6 +64,19 @@ Planned work, in no committed order:
     - [X] local netfilter and pin DNS
     - [ ] Proxy (SOCKS/HTTP over a Unix socket bound into the sandbox, relayed by socat: 
     filtering by domain, not only by IP)
+  - [ ] Host/guest channel (`remote-endpoint=auto|tcp|unix`, `auto` by default and falling back to TCP: the host binds a 0600 Unix socket and hands the descriptor down, so the sandbox needs no file or network rule for it)
+    - [X] TCP port (default)
+    - [X] subprocess
+    - [X] landlock
+    - [X] bwrap
+    - [X] firejail
+    - [X] qemu (`hostfwd=unix:`, the guest stays on TCP)
+    - [X] unshare
+    - [X] sandbox-exec (proved in the local macOS 14 VM: Seatbelt lets the sandbox accept on the inherited socket with no network rule)
+    - [ ] appcontainer (blocked: the Windows Python has no `socket.AF_UNIX`, so a Unix socket cannot be bound; stays on TCP. Next: a named pipe, which needs a server other than uvicorn)
+    - [X] ~~gVisor~~ (rejected, measured on runsc release-20261102.0: `--host-uds=open` lets the guest connect to host sockets, and a listening socket handed down with `-pass-fd` cannot accept; pinned by `test_gvisor_host_uds.py`)
+    - [ ] VSOCK for qemu (opt-in: needs `/dev/vhost-vsock` and a Python built with `AF_VSOCK`)
+    - [X] ~~Windows named pipes, anonymous pipes~~ (rejected: uvicorn cannot serve on a named pipe, a pipe has no accept)
 
 - [X] Samples
   - [X] [Agnos](https://www.agno.com/docs/guides/agents-sdk)
