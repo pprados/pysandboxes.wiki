@@ -50,11 +50,13 @@ PySandboxes runs Python under a deny-by-default policy stored in `.py-sandboxes`
 
 - [Provider comparison](os-providers): which provider for which situation, enforcement mechanisms, prerequisites, compatibility, and trade-offs.
 - [AppContainer for Windows](appcontainer): provider implementation, validation status, and limits.
+- [Subprocess](subprocess): process separation, no OS boundary.
 - [Landlock](landlock)
 - [Bubblewrap (`bwrap`)](bwrap)
 - [Firejail](firejail)
 - [Unshare](unshare)
 - [QEMU](qemu)
+- [QEMU microvm](qemu-microvm)
 - [gVisor](gvisor)
 - [macOS `sandbox-exec` (Seatbelt)](sandbox-exec)
 - [DNS and network filtering](dns): DNS resolution and `iptables` behavior.
