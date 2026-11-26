@@ -59,6 +59,7 @@ PySandboxes runs Python under a deny-by-default policy stored in `.py-sandboxes`
 - [QEMU microvm](qemu-microvm)
 - [gVisor](gvisor)
 - [smolvm](smolvm)
+- [docker-sandbox](docker-sandbox)
 - [macOS `sandbox-exec` (Seatbelt)](sandbox-exec)
 - [DNS and network filtering](dns): DNS resolution and `iptables` behavior.
 - [Docker Hub images](docker-hub): pull and run published provider images.
